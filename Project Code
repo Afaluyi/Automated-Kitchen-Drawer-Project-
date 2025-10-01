@@ -1,0 +1,95 @@
+// Sensor Pins
+#define SENSOR1 A0  // Controls Actuator 1
+#define SENSOR2 A1  // Controls Actuator 2
+#define SENSOR3 A2  // Controls Actuator 3
+
+// Actuator 1
+#define ENA 2
+#define IN1 3
+#define IN2 4
+
+// Actuator 2
+#define ENB 8
+#define IN3 9
+#define IN4 10
+
+// Actuator 3
+#define ENC 6
+#define IN5 11
+#define IN6 12
+
+#define LED_PIN 5  // Shared feedback LED
+
+unsigned long actuatorRunTime = 19000;         // Actuator move time (in ms)
+unsigned long holdTimeRequired = 2000;         // Time sensor must be held (in ms)
+
+// Sensor state tracking
+bool touch1 = false, touch2 = false, touch3 = false;
+bool triggered1 = false, triggered2 = false, triggered3 = false;
+unsigned long start1 = 0, start2 = 0, start3 = 0;
+
+void setup() {
+  // Sensor inputs
+  pinMode(SENSOR1, INPUT);
+  pinMode(SENSOR2, INPUT);
+  pinMode(SENSOR3, INPUT);
+
+  // Actuator outputs
+  pinMode(ENA, OUTPUT); pinMode(IN1, OUTPUT); pinMode(IN2, OUTPUT);
+  pinMode(ENB, OUTPUT); pinMode(IN3, OUTPUT); pinMode(IN4, OUTPUT);
+  pinMode(ENC, OUTPUT); pinMode(IN5, OUTPUT); pinMode(IN6, OUTPUT);
+
+  pinMode(LED_PIN, OUTPUT);
+
+  Serial.begin(9600);
+}
+
+void loop() {
+  handleSensor(SENSOR1, IN1, IN2, ENA, touch1, triggered1, start1, "Sensor 1 → Actuator 1");
+  handleSensor(SENSOR2, IN3, IN4, ENB, touch2, triggered2, start2, "Sensor 2 → Actuator 2");
+  handleSensor(SENSOR3, IN5, IN6, ENC, touch3, triggered3, start3, "Sensor 3 → Actuator 3");
+}
+
+void handleSensor(int sensorPin, int inA, int inB, int en,
+                  bool &touching, bool &triggered, unsigned long &start, const char* label) {
+
+  int sensorState = digitalRead(sensorPin);
+
+  if (sensorState == HIGH) {
+    digitalWrite(LED_PIN, HIGH);
+
+    if (!touching) {
+      start = millis();
+      touching = true;
+      triggered = false;
+    }
+
+    if (!triggered && (millis() - start >= holdTimeRequired)) {
+      Serial.println(label);
+      runActuator(inA, inB, en);
+      triggered = true;
+    }
+
+  } else {
+    digitalWrite(LED_PIN, LOW);
+    touching = false;
+    triggered = false;
+  }
+}
+
+void runActuator(int inA, int inB, int en) {
+  // Extend
+  digitalWrite(inA, HIGH);
+  digitalWrite(inB, LOW);
+  digitalWrite(en, HIGH);
+  delay(actuatorRunTime);
+  digitalWrite(en, LOW);
+
+  // Immediately retract
+  digitalWrite(inA, LOW);
+  digitalWrite(inB, HIGH);
+  digitalWrite(en, HIGH);
+  delay(actuatorRunTime);
+  digitalWrite(en, LOW);
+}
+
